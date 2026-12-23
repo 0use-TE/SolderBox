@@ -3,7 +3,7 @@
 本地优先的个人焊接装备与电子元器件库存管理工具。  
 基于 **Tauri v2 + React 19 + Fluent 2 + Three.js** 构建，数据完全保存在本地。
 
-- **在线体验**：[0use-te.github.io/SolderBox](https://0use-te.github.io/SolderBox/)（浏览器 `localStorage` 存储，无需安装）
+- **在线体验 / PWA**：[0use.net/SolderBox](https://0use.net/SolderBox/)（浏览器 `localStorage` 存储，支持安装为离线应用）
 - **桌面端下载**：[GitHub Releases](https://github.com/0use-TE/SolderBox/releases/latest)
 
 ## 功能概览
