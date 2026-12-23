@@ -8,10 +8,20 @@ export interface UpdateState {
   message?: string;
 }
 
+export function isTauriRuntime(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
 export async function checkForAppUpdate(): Promise<{
   state: UpdateState;
   update: Update | null;
 }> {
+  if (!isTauriRuntime()) {
+    return {
+      state: { status: "idle", message: "网页版无需更新" },
+      update: null,
+    };
+  }
   try {
     const update = await check();
     if (!update) {

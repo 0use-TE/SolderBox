@@ -6,6 +6,7 @@ import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig(() => ({
+  base: process.env.GITHUB_PAGES === "true" ? "/SolderBox/" : "/",
   plugins: [react(), tailwindcss()],
   clearScreen: false,
   server: {
