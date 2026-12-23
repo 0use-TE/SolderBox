@@ -1,0 +1,54 @@
+name: Release SolderBox
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-windows:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build installer & latest.json (with auto-update signature)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "SolderBox ${{ github.ref_name }}"
+          releaseBody: |
+            - **安装版**（`*-setup.exe`）：支持应用内自动更新
+            - **便携版**（`*_portable.exe`）：免安装单文件，需手动替换升级
+          releaseDraft: false
+          prerelease: false
+
+      - name: Upload portable exe to release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          $portableName = "SolderBox_${version}_x64_portable.exe"
+          Copy-Item "src-tauri/target/release/solderbox.exe" $portableName
+          gh release upload "${{ github.ref_name }}" $portableName --clobber
