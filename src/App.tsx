@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { version as releaseVersion } from "../package.json";
 import {
   Badge,
@@ -90,6 +90,7 @@ export default function App() {
 
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState<ComponentCategory | "all">("all");
+  const componentList = useRef<HTMLDivElement>(null);
   const [guideTab, setGuideTab] = useState<string>("all");
 
   const [showAddComp, setShowAddComp] = useState(false);
@@ -164,6 +165,10 @@ export default function App() {
   }, []);
 
   const dark = store.theme === "auto" ? systemDark : store.theme === "dark";
+
+  useEffect(() => {
+    componentList.current?.scrollTo(0, 0);
+  }, [search, catFilter]);
 
   const selectedGear = useMemo(
     () => store.gear.find((g) => g.id === selectedGearId) || store.gear[0],
@@ -336,7 +341,12 @@ export default function App() {
         </aside>
 
         {/* MAIN STAGE */}
-        <main key={activeTab} className="flex-1 overflow-y-auto p-5 select-text">
+        <main
+          key={activeTab}
+          className={`flex-1 min-w-0 p-5 select-text ${
+            activeTab === "components" ? "flex flex-col overflow-hidden" : "overflow-y-auto"
+          }`}
+        >
           {error && (
             <div role="alert" className="sticky top-0 z-10 mb-4 flex flex-wrap items-center gap-2 rounded-md p-3 text-xs"
               style={{ backgroundColor: tokens.colorStatusWarningBackground1, color: tokens.colorStatusWarningForeground1 }}>
@@ -512,8 +522,8 @@ export default function App() {
 
           {/* ==================== TAB 2: 已购元件 ==================== */}
           {activeTab === "components" && (
-            <div className="max-w-5xl mx-auto space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col gap-4">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                 <h1 className="text-lg font-semibold">已购元件 ({purchasedComponents.length})</h1>
                 <div className="flex items-center gap-2">
                   <Button
@@ -534,8 +544,9 @@ export default function App() {
                 </div>
               </div>
 
-              <Card className="space-y-2.5">
+              <Card className="space-y-2.5" style={{ flexShrink: 0 }}>
                 <Input
+                  aria-label="搜索已购元件"
                   value={search}
                   onChange={(_, d) => setSearch(d.value)}
                   placeholder="搜型号 / 封装 / 阻容值 / 耐压 / 格位..."
@@ -571,16 +582,24 @@ export default function App() {
                 </div>
               </Card>
 
-              <Card style={{ padding: 0, overflowX: "auto" }}>
+              <Card
+                ref={componentList}
+                role="region"
+                aria-label="已购元件列表"
+                tabIndex={0}
+                className="overscroll-contain scroll-pt-10"
+                style={{ minHeight: 0, padding: 0, overflow: "auto" }}
+              >
                 <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr
-                      style={{
-                        backgroundColor: tokens.colorNeutralBackground2,
-                        borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-                        color: tokens.colorNeutralForeground3,
-                      }}
-                    >
+                  <thead
+                    className="sticky top-0 z-10 whitespace-nowrap"
+                    style={{
+                      backgroundColor: tokens.colorNeutralBackground2,
+                      boxShadow: `0 1px 0 ${tokens.colorNeutralStroke2}`,
+                      color: tokens.colorNeutralForeground3,
+                    }}
+                  >
+                    <tr>
                       <th className="py-2.5 px-3 font-medium">名称</th>
                       <th className="py-2.5 px-3 font-medium">封装</th>
                       <th className="py-2.5 px-3 font-medium">参数 / 耐压</th>
