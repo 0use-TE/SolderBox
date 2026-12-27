@@ -1,37 +1,26 @@
-use std::fs;
-use std::path::PathBuf;
-use tauri::{AppHandle, Manager};
+use serde_json::{Value, json};
+use solderbox_inventory::store;
 
-fn store_file_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("无法获取本地数据目录: {}", e))?;
-    fs::create_dir_all(&dir).map_err(|e| format!("无法创建数据目录: {}", e))?;
-    Ok(dir.join("solderbox-data.json"))
+#[tauri::command]
+fn load_store() -> Result<store::Snapshot, String> {
+    store::load(&store::data_path()?)
 }
 
 #[tauri::command]
-fn load_store(app: AppHandle) -> Result<Option<String>, String> {
-    let path = store_file_path(&app)?;
-    if !path.exists() {
-        return Ok(None);
-    }
-    let content = fs::read_to_string(&path).map_err(|e| format!("读取本地数据失败: {}", e))?;
-    Ok(Some(content))
+fn save_store(data: Value, revision: String) -> Result<store::Commit, String> {
+    store::save(&store::data_path()?, &revision, &data, false)
 }
 
 #[tauri::command]
-fn save_store(app: AppHandle, data: String) -> Result<String, String> {
-    let path = store_file_path(&app)?;
-    fs::write(&path, data).map_err(|e| format!("写入本地数据失败: {}", e))?;
-    Ok(path.to_string_lossy().to_string())
+fn get_store_path() -> Result<String, String> {
+    Ok(store::data_path()?.to_string_lossy().into_owned())
 }
 
 #[tauri::command]
-fn get_store_path(app: AppHandle) -> Result<String, String> {
-    let path = store_file_path(&app)?;
-    Ok(path.to_string_lossy().to_string())
+fn cli_info() -> Result<Value, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let path = exe.with_file_name(format!("solderbox-cli{}", std::env::consts::EXE_SUFFIX));
+    Ok(json!({"path": path, "available": path.is_file()}))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -49,7 +38,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             load_store,
             save_store,
-            get_store_path
+            get_store_path,
+            cli_info
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,77 +1,66 @@
-import { invoke } from "@tauri-apps/api/core";
-import { SolderBoxStore } from "../types";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import type { SolderBoxStore } from "../types";
 import { INITIAL_STORE } from "../data/seedData";
 
 const LOCAL_KEY = "solderbox_store_v1";
+type RawStore = { data: SolderBoxStore | null; revision: string };
+export type Snapshot = { data: SolderBoxStore; revision: string };
 
-function isTauriRuntime(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
-
-function migrateStore(parsed: SolderBoxStore): SolderBoxStore {
+export function migrateStore(parsed: SolderBoxStore): SolderBoxStore {
+  if (
+    !Number.isInteger(parsed?.version) ||
+    parsed.version < 5 || parsed.version > 8 ||
+    !Array.isArray(parsed.components) || !Array.isArray(parsed.gear)
+  ) {
+    throw new Error("库存格式或版本不匹配，未覆盖原文件");
+  }
   if (parsed.version === 8) return parsed;
-  const existingGearIds = new Set((parsed.gear || []).map((g) => g.id));
-  const mergedGear = [
-    ...(parsed.gear || []),
-    ...INITIAL_STORE.gear.filter((g) => !existingGearIds.has(g.id)),
-  ];
+  const ids = new Set(parsed.gear.map((g) => g.id));
   return {
     ...INITIAL_STORE,
+    ...parsed,
     theme: parsed.theme || "auto",
-    components: Array.isArray(parsed.components) && parsed.components.length > 0 ? parsed.components : INITIAL_STORE.components,
-    gear: mergedGear,
+    gear: [...parsed.gear, ...INITIAL_STORE.gear.filter((g) => !ids.has(g.id))],
     version: 8,
   };
 }
 
-export async function loadStore(): Promise<{ store: SolderBoxStore; path: string }> {
-  if (isTauriRuntime()) {
-    try {
-      const path = await invoke<string>("get_store_path");
-      const raw = await invoke<string | null>("load_store");
-      if (raw) {
-        const parsed = JSON.parse(raw) as SolderBoxStore;
-        if (parsed && parsed.version >= 5 && Array.isArray(parsed.components) && Array.isArray(parsed.gear)) {
-          const migrated = migrateStore(parsed);
-          if (migrated.version !== parsed.version) {
-            await invoke<string>("save_store", { data: JSON.stringify(migrated, null, 2) });
-          }
-          return { store: migrated, path };
-        }
-      }
-      await invoke<string>("save_store", { data: JSON.stringify(INITIAL_STORE, null, 2) });
-      return { store: INITIAL_STORE, path };
-    } catch (err) {
-      console.error("Tauri load_store failed, falling back to localStorage:", err);
-    }
-  }
-
-  const cached = localStorage.getItem(LOCAL_KEY);
-  if (cached) {
-    try {
-      const parsed = JSON.parse(cached) as SolderBoxStore;
-      if (parsed && parsed.version >= 5 && Array.isArray(parsed.components)) {
-        const migrated = migrateStore(parsed);
-        localStorage.setItem(LOCAL_KEY, JSON.stringify(migrated));
-        return { store: migrated, path: "Browser LocalStorage" };
-      }
-    } catch {
-      // ignore corrupted cache
-    }
-  }
-  localStorage.setItem(LOCAL_KEY, JSON.stringify(INITIAL_STORE));
-  return { store: INITIAL_STORE, path: "Browser LocalStorage" };
+export async function storePath(): Promise<string> {
+  return isTauri() ? invoke<string>("get_store_path") : "Browser LocalStorage";
 }
 
-export async function saveStore(store: SolderBoxStore): Promise<string> {
-  const payload = JSON.stringify(
-    { ...store, updatedAt: new Date().toISOString().slice(0, 19).replace("T", " ") },
-    null,
-    2
-  );
-  if (isTauriRuntime()) {
-    return await invoke<string>("save_store", { data: payload });
+async function read(): Promise<RawStore> {
+  if (isTauri()) return invoke<RawStore>("load_store");
+  const raw = localStorage.getItem(LOCAL_KEY);
+  return { data: raw === null ? null : JSON.parse(raw), revision: raw ?? "missing" };
+}
+
+export async function saveStore(data: SolderBoxStore, revision: string): Promise<Snapshot> {
+  const payload = { ...data, updatedAt: new Date().toISOString().slice(0, 19).replace("T", " ") };
+  if (isTauri()) {
+    const saved = await invoke<{ revision: string }>("save_store", { data: payload, revision });
+    return { data: payload, revision: saved.revision };
   }
-  localStorage.setItem(LOCAL_KEY, payload);
-  return "Browser LocalStorage";
+  if ((localStorage.getItem(LOCAL_KEY) ?? "missing") !== revision) {
+    throw new Error("其他标签页已修改库存，请重新载入");
+  }
+  const raw = JSON.stringify(payload);
+  localStorage.setItem(LOCAL_KEY, raw);
+  return { data: payload, revision: raw };
+}
+
+// Only a first launch or migration may initialize data. Polling never writes.
+export async function loadStore(initial = false): Promise<Snapshot> {
+  const { data, revision } = await read();
+  if (!initial && !data) throw new Error("未找到库存文件，请检查数据目录");
+  const next = data === null ? INITIAL_STORE : migrateStore(data);
+  if (next === data) return { data: next, revision };
+  if (!initial || (data === null && revision !== "missing")) throw new Error("库存文件格式发生变化");
+  try {
+    return await saveStore(next, revision);
+  } catch (error) {
+    // Another window (or a second development-mode mount) may initialize first.
+    if (String(error).includes("CONFLICT")) return loadStore();
+    throw error;
+  }
 }

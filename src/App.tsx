@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { version as releaseVersion } from "../package.json";
 import {
   Badge,
   Button,
@@ -14,16 +15,11 @@ import {
   BookOpen,
   ClipboardPaste,
   Cpu,
-  Download,
   Minus,
-  Monitor,
-  Moon,
   Plus,
-  RefreshCw,
   Search,
-  Sun,
+  Settings as SettingsIcon,
   Trash2,
-  Upload,
   Wrench,
   X,
 } from "lucide-react";
@@ -36,12 +32,10 @@ import {
   GearItem,
   GearModelType,
   ItemStatus,
-  SolderBoxStore,
-  ThemeMode,
 } from "./types";
-import { INITIAL_STORE } from "./data/seedData";
 import { SELECTION_GUIDE } from "./data/selectionGuide";
-import { loadStore, saveStore } from "./utils/storage";
+import { useInventory } from "./utils/useInventory";
+import Settings from "./components/Settings";
 import { parseTaobaoText } from "./utils/taobaoParser";
 import {
   checkForAppUpdate,
@@ -50,7 +44,7 @@ import {
 } from "./utils/updater";
 import Gear3DViewer from "./components/Gear3DViewer";
 
-type NavTab = "gear" | "components" | "guide";
+type NavTab = "gear" | "components" | "guide" | "settings";
 
 const CATEGORY_LABELS: Record<ComponentCategory, string> = {
   resistor: "电阻",
@@ -82,15 +76,13 @@ const STATUS_LABELS: Record<ItemStatus, string> = {
 };
 
 export default function App() {
-  const [store, setStore] = useState<SolderBoxStore>(INITIAL_STORE);
+  const { store, setStore, dataPath, ready, pending, error, retry } = useInventory();
   const [systemDark, setSystemDark] = useState<boolean>(() =>
     typeof window !== "undefined" && window.matchMedia
       ? window.matchMedia("(prefers-color-scheme: dark)").matches
       : false
   );
-  const [loaded, setLoaded] = useState(false);
-  const [dataPath, setDataPath] = useState("");
-  const [appVersion, setAppVersion] = useState("0.1.0");
+  const [appVersion, setAppVersion] = useState(releaseVersion);
   const [updateState, setUpdateState] = useState<UpdateState>({ status: "idle" });
   const [pendingUpdate, setPendingUpdate] = useState<Update | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>("gear");
@@ -122,15 +114,7 @@ export default function App() {
     priceTotal: 0,
   });
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
   useEffect(() => {
-    loadStore().then(({ store: s, path }) => {
-      setStore(s);
-      setDataPath(path);
-      if (s.gear.length > 0) setSelectedGearId(s.gear[0].id);
-      setLoaded(true);
-    });
     getVersion().then((v) => setAppVersion(v)).catch(() => {});
     // Startup silent update check
     checkForAppUpdate()
@@ -179,21 +163,7 @@ export default function App() {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  useEffect(() => {
-    if (!loaded) return;
-    const t = setTimeout(() => {
-      saveStore(store).then((p) => setDataPath(p)).catch(() => {});
-    }, 220);
-    return () => clearTimeout(t);
-  }, [store, loaded]);
-
   const dark = store.theme === "auto" ? systemDark : store.theme === "dark";
-
-  const cycleTheme = () => {
-    const order: ThemeMode[] = ["auto", "light", "dark"];
-    const next = order[(order.indexOf(store.theme) + 1) % order.length];
-    setStore((prev) => ({ ...prev, theme: next }));
-  };
 
   const selectedGear = useMemo(
     () => store.gear.find((g) => g.id === selectedGearId) || store.gear[0],
@@ -285,24 +255,6 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    const r = new FileReader();
-    r.onload = () => {
-      try {
-        const parsed = JSON.parse(String(r.result)) as SolderBoxStore;
-        if (parsed && Array.isArray(parsed.components) && Array.isArray(parsed.gear)) {
-          setStore(parsed);
-        }
-      } catch {
-        // ignore invalid file
-      }
-    };
-    r.readAsText(f);
-    e.target.value = "";
-  };
-
   const nativeSelectStyle: React.CSSProperties = {
     backgroundColor: tokens.colorNeutralBackground1,
     color: tokens.colorNeutralForeground1,
@@ -314,13 +266,18 @@ export default function App() {
       theme={dark ? webDarkTheme : webLightTheme}
       style={{ height: "100%", display: "flex", overflow: "hidden" }}
     >
-      <div
+      {!ready ? (
+        <div className="p-6 text-sm" role="status">
+          {error || "正在加载库存…"}
+          {error && <Button className="ml-3" onClick={() => window.location.reload()}>重试</Button>}
+        </div>
+      ) : <div
         className="h-full w-full flex overflow-hidden select-none"
         style={{ backgroundColor: tokens.colorNeutralBackground3 }}
       >
         {/* LEFT NAVIGATION */}
         <aside
-          className="w-44 shrink-0 flex flex-col justify-between p-2.5"
+          className="w-44 shrink-0 p-2.5"
           style={{
             backgroundColor: tokens.colorNeutralBackground2,
             borderRight: `1px solid ${tokens.colorNeutralStroke2}`,
@@ -335,6 +292,7 @@ export default function App() {
                   { id: "gear", label: "焊接装备", icon: Wrench },
                   { id: "components", label: "已购元件", icon: Cpu },
                   { id: "guide", label: "选型指南", icon: BookOpen },
+                  { id: "settings", label: "设置", icon: SettingsIcon },
                 ] as const
               ).map((item) => {
                 const Icon = item.icon;
@@ -342,6 +300,7 @@ export default function App() {
                 return (
                   <button
                     key={item.id}
+                    aria-current={active ? "page" : undefined}
                     onClick={() => setActiveTab(item.id)}
                     style={{
                       backgroundColor: active ? tokens.colorNeutralBackground1 : "transparent",
@@ -361,110 +320,45 @@ export default function App() {
                       style={{ color: active ? tokens.colorBrandForeground1 : undefined }}
                     />
                     {item.label}
+                    {item.id === "settings" && updateState.status === "available" && (
+                      <span
+                        aria-hidden="true"
+                        title="有可用更新"
+                        className="ml-auto size-2 rounded-full"
+                        style={{ backgroundColor: tokens.colorBrandForeground1 }}
+                      />
+                    )}
                   </button>
                 );
               })}
             </nav>
           </div>
-
-          <div
-            className="space-y-1.5 pt-2"
-            style={{ borderTop: `1px solid ${tokens.colorNeutralStroke2}` }}
-          >
-            {updateState.status === "available" && pendingUpdate ? (
-              <Button
-                size="small"
-                appearance="primary"
-                style={{ width: "100%" }}
-                onClick={handleInstallUpdate}
-                icon={<Download className="w-3.5 h-3.5" />}
-              >
-                更新到 v{pendingUpdate.version}
-              </Button>
-            ) : updateState.status === "downloading" ? (
-              <div
-                className="px-2 py-1 text-[11px] rounded text-center"
-                style={{
-                  backgroundColor: tokens.colorBrandBackground2,
-                  color: tokens.colorBrandForeground2,
-                }}
-              >
-                下载中 {updateState.progress ?? 0}%
-              </div>
-            ) : (
-              <div className="flex items-center justify-between px-1.5">
-                <span
-                  className="text-[11px] truncate"
-                  style={{
-                    color:
-                      updateState.status === "error"
-                        ? tokens.colorPaletteRedForeground1
-                        : tokens.colorNeutralForeground3,
-                  }}
-                  title={updateState.message}
-                >
-                  {updateState.status === "checking"
-                    ? "检查中..."
-                    : updateState.status === "latest"
-                    ? "已是最新"
-                    : updateState.status === "error"
-                    ? "检查失败"
-                    : `v${appVersion}`}
-                </span>
-                <Button
-                  size="small"
-                  appearance="subtle"
-                  title="检查更新"
-                  disabled={updateState.status === "checking"}
-                  onClick={handleCheckUpdate}
-                  icon={
-                    <RefreshCw
-                      className={`w-3 h-3 ${updateState.status === "checking" ? "animate-spin" : ""}`}
-                    />
-                  }
-                />
-              </div>
-            )}
-
-            <div className="flex items-center gap-1">
-              <Button
-                size="small"
-                appearance="subtle"
-                onClick={cycleTheme}
-                style={{ flex: 1, justifyContent: "center" }}
-                icon={
-                  store.theme === "auto" ? (
-                    <Monitor className="w-3.5 h-3.5" />
-                  ) : store.theme === "dark" ? (
-                    <Moon className="w-3.5 h-3.5" />
-                  ) : (
-                    <Sun className="w-3.5 h-3.5" />
-                  )
-                }
-              >
-                {store.theme === "auto" ? "自动" : store.theme === "dark" ? "深色" : "浅色"}
-              </Button>
-              <Button
-                size="small"
-                appearance="subtle"
-                title={`导出 (${dataPath})`}
-                onClick={handleExport}
-                icon={<Download className="w-3.5 h-3.5" />}
-              />
-              <Button
-                size="small"
-                appearance="subtle"
-                title="导入备份"
-                onClick={() => fileInputRef.current?.click()}
-                icon={<Upload className="w-3.5 h-3.5" />}
-              />
-              <input ref={fileInputRef} type="file" accept=".json" className="hidden" onChange={handleImportJson} />
-            </div>
-          </div>
         </aside>
 
         {/* MAIN STAGE */}
-        <main className="flex-1 overflow-y-auto p-5 select-text">
+        <main key={activeTab} className="flex-1 overflow-y-auto p-5 select-text">
+          {error && (
+            <div role="alert" className="sticky top-0 z-10 mb-4 flex flex-wrap items-center gap-2 rounded-md p-3 text-xs"
+              style={{ backgroundColor: tokens.colorStatusWarningBackground1, color: tokens.colorStatusWarningForeground1 }}>
+              <span className="flex-1">{pending ? "当前编辑尚未保存。" : "无法同步库存。"}{error.replace(/^CONFLICT: /, "")}</span>
+              {pending && <Button size="small" onClick={handleExport}>导出当前编辑</Button>}
+              {pending && !error.includes("CONFLICT") && <Button size="small" onClick={retry}>重试保存</Button>}
+              <Button size="small" onClick={() => window.location.reload()}>{pending ? "放弃编辑并重新载入" : "重新载入"}</Button>
+            </div>
+          )}
+          {activeTab === "settings" && (
+            <Settings
+              theme={store.theme}
+              onThemeChange={(theme) => setStore((prev) => ({ ...prev, theme }))}
+              dataPath={dataPath}
+              onExport={handleExport}
+              onImport={setStore}
+              appVersion={appVersion}
+              updateState={updateState}
+              onCheckUpdate={handleCheckUpdate}
+              onInstallUpdate={handleInstallUpdate}
+            />
+          )}
           {/* ==================== TAB 1: 焊接装备 ==================== */}
           {activeTab === "gear" && selectedGear && (
             <div className="max-w-5xl mx-auto space-y-4">
@@ -1053,7 +947,7 @@ export default function App() {
             </Card>
           </div>
         )}
-      </div>
+      </div>}
     </FluentProvider>
   );
 }

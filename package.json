@@ -1,10 +1,11 @@
 {
   "name": "solderbox",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:desktop": "cargo build --manifest-path src-tauri/Cargo.toml --bin solderbox-cli && vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri"

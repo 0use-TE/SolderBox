@@ -1,7 +1,8 @@
 [package]
 name = "solderbox"
-version = "0.1.0"
-description = "A Tauri App"
+default-run = "solderbox"
+version = "0.2.1"
+description = "SolderBox desktop inventory and local CLI"
 authors = ["you"]
 edition = "2024"
 
@@ -17,7 +18,15 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[[bin]]
+name = "solderbox-cli"
+path = "src/bin/solderbox-cli.rs"
+
+[dev-dependencies]
+tempfile = "3"
+
 [dependencies]
+solderbox-inventory = { path = "inventory" }
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 tauri-plugin-process = "2"
@@ -35,3 +44,7 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+[workspace]
+members = ["inventory"]
+resolver = "3"

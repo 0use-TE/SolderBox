@@ -39,16 +39,19 @@ jobs:
           releaseName: "SolderBox ${{ github.ref_name }}"
           releaseBody: |
             - **安装版**（`*-setup.exe`）：支持应用内自动更新
-            - **便携版**（`*_portable.exe`）：免安装单文件，需手动替换升级
+            - **便携版**（`*_portable.zip`）：解压后一起保留桌面程序与命令行程序，需手动替换升级
+            - **单文件版**（`*_portable.exe`）：仅含桌面程序
           releaseDraft: false
           prerelease: false
 
-      - name: Upload portable exe to release
+      - name: Upload portable desktop and CLI to release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $version = (Get-Content package.json | ConvertFrom-Json).version
-          $portableName = "SolderBox_${version}_x64_portable.exe"
-          Copy-Item "src-tauri/target/release/solderbox.exe" $portableName
-          gh release upload "${{ github.ref_name }}" $portableName --clobber
+          $portableName = "SolderBox_${version}_x64_portable.zip"
+          $guiName = "SolderBox_${version}_x64_portable.exe"
+          Copy-Item "src-tauri/target/release/solderbox.exe" $guiName
+          Compress-Archive -Path "src-tauri/target/release/solderbox.exe", "src-tauri/target/release/solderbox-cli.exe" -DestinationPath $portableName -Force
+          gh release upload "${{ github.ref_name }}" $portableName $guiName --clobber
