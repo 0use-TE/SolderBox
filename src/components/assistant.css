@@ -102,7 +102,6 @@
   min-height: 0;
   padding: 19px 20px 0;
   overflow-wrap: anywhere;
-  scrollbar-width: thin;
 }
 .sb-line,
 .sb-review {
