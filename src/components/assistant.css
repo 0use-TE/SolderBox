@@ -1,0 +1,207 @@
+.sb-model {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 16px;
+  font-size: 13px;
+}
+.sb-model label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.sb-model input,
+.sb-model select {
+  border: 1px solid var(--colorNeutralStroke1);
+  background: var(--colorNeutralBackground2);
+  color: var(--colorNeutralForeground1);
+  border-radius: 6px;
+  padding: 7px 10px;
+  min-width: 0;
+}
+.sb-model :is(input, select):focus {
+  outline: 2px solid var(--colorBrandStroke1);
+}
+.sb-orb {
+  position: fixed;
+  z-index: 30;
+  bottom: 22px;
+  right: 22px;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  color: white;
+  cursor: pointer;
+  touch-action: none;
+  background: var(--colorBrandBackground);
+  border-radius: 50%;
+  box-shadow:
+    0 4px 18px #002d7b55,
+    inset 0 0 0 1px #ffffff40;
+}
+.sb-orb:hover {
+  filter: brightness(1.13);
+}
+.sb-orb i {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  width: 11px;
+  height: 11px;
+  background: #ffb943;
+  border-radius: 50%;
+}
+.sb-chat {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  width: min(388px, calc(100% - 32px));
+  max-height: min(530px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  z-index: 35;
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 19px;
+  box-shadow: 0 12px 50px #0005;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.75;
+  user-select: text;
+}
+.sb-picker {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+  min-width: 0;
+}
+.sb-picker label {
+  flex: 1;
+}
+.sb-picker button {
+  height: 36px;
+}
+.sb-chat header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 14px 14px 14px 19px;
+  border-bottom: 1px solid var(--colorNeutralStroke3);
+}
+.sb-chat header span.flex-1 {
+  font-size: 12px;
+  color: var(--colorNeutralForeground3);
+  margin-left: 3px;
+}
+.sb-chat header button {
+  color: var(--colorNeutralForeground2);
+}
+.sb-thread {
+  overflow: auto;
+  min-height: 0;
+  padding: 19px 20px 0;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.sb-line,
+.sb-review {
+  white-space: pre-wrap;
+  margin-bottom: 18px;
+}
+.sb-line.user {
+  width: fit-content;
+  max-width: 85%;
+  margin-left: auto;
+  background: var(--colorNeutralBackground3);
+  border-radius: 17px;
+  padding: 7px 14px;
+}
+.sb-stream:after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  vertical-align: middle;
+  margin-left: 4px;
+  background: var(--colorBrandForeground1);
+  animation: sb-glow 0.78s ease-in-out infinite alternate;
+}
+@keyframes sb-glow {
+  to {
+    opacity: 0.28;
+  }
+}
+.sb-review {
+  padding: 4px 14px 14px;
+  border-radius: 14px;
+}
+.sb-review {
+  width: 100%;
+  max-width: 100%;
+  border: 1px solid var(--colorNeutralStroke2);
+}
+.sb-change {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+.sb-chat footer {
+  padding: 12px 14px 14px;
+}
+.sb-compose {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--colorNeutralBackground2);
+  border-radius: 18px;
+  padding: 9px 9px 9px 15px;
+  box-shadow: inset 0 0 0 1px var(--colorNeutralStroke2);
+}
+.sb-compose:focus-within {
+  box-shadow: inset 0 0 0 1px var(--colorNeutralStroke1);
+}
+.sb-compose textarea {
+  field-sizing: content;
+  max-height: 115px;
+  min-height: 24px;
+  flex: 1;
+  resize: none;
+  outline: none;
+  color: inherit;
+  background: transparent;
+  min-width: 0;
+  line-height: 24px;
+}
+.sb-compose button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.sb-compose button:disabled {
+  cursor: default;
+}
+.sb-share {
+  font-size: 12px;
+  gap: 4px;
+  color: var(--colorNeutralForeground3);
+}
+.sb-share[aria-pressed="true"] {
+  color: var(--colorBrandForeground1);
+}
+.sb-send {
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  background: var(--colorNeutralForeground1);
+  color: var(--colorNeutralBackground1);
+}
+.sb-send:disabled {
+  background: var(--colorNeutralBackground5);
+  color: var(--colorNeutralForeground3);
+}
+.sb-send:not(:disabled):hover {
+  background: var(--colorBrandBackground);
+  color: white;
+}

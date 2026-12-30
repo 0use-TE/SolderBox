@@ -6,8 +6,10 @@ import type { SolderBoxStore, ThemeMode } from "../types";
 import { migrateStore } from "../utils/storage";
 import type { UpdateState } from "../utils/updater";
 import AiSettings from "./AiSettings";
+import ModelSettings from "./ModelSettings";
 
 interface SettingsProps {
+  modelsFirst: boolean;
   theme: ThemeMode;
   onThemeChange: (mode: ThemeMode) => void;
   dataPath: string;
@@ -181,7 +183,7 @@ function About({ appVersion, updateState, onCheckUpdate, onInstallUpdate }:
 }
 
 export default function Settings(props: SettingsProps) {
-  const [section, setSection] = useState<"general" | "ai">("general");
+  const [section, setSection] = useState(props.modelsFirst ? "models" : "general");
   return (
     <div className="max-w-5xl mx-auto space-y-4">
       <h1 className="text-lg font-semibold">设置</h1>
@@ -189,9 +191,10 @@ export default function Settings(props: SettingsProps) {
         aria-label="设置分类"
         selectedValue={section}
         style={{ borderBottom: `1px solid ${tokens.colorNeutralStroke2}` }}
-        onTabSelect={(_, data) => setSection(data.value === "ai" ? "ai" : "general")}
+        onTabSelect={(_, data) => setSection(String(data.value))}
       >
         <Tab id="settings-general" value="general" aria-controls="settings-content">常规</Tab>
+        {isTauri() && <Tab id="settings-models" value="models" aria-controls="settings-content">模型配置</Tab>}
         <Tab id="settings-ai" value="ai" aria-controls="settings-content">AI 与 CLI</Tab>
       </TabList>
       <div id="settings-content" role="tabpanel" aria-labelledby={`settings-${section}`} className="space-y-4">
@@ -202,7 +205,7 @@ export default function Settings(props: SettingsProps) {
             <About appVersion={props.appVersion} updateState={props.updateState}
               onCheckUpdate={props.onCheckUpdate} onInstallUpdate={props.onInstallUpdate} />
           </>
-        ) : <AiSettings />}
+        ) : section==="models" ? <ModelSettings/> : <AiSettings />}
       </div>
     </div>
   );

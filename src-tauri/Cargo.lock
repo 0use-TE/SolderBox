@@ -3109,8 +3109,11 @@ dependencies = [
 
 [[package]]
 name = "solderbox"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
+ "base64 0.23.1",
+ "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "solderbox-inventory",
@@ -3120,6 +3123,7 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-updater",
  "tempfile",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -75,16 +75,18 @@ export function useInventory() {
     const refresh = () => { if (!document.hidden) void sync(); };
     const timer = isTauri() ? window.setInterval(refresh, 1800) : undefined;
     window.addEventListener("focus", refresh);
+    window.addEventListener("solderbox-refresh", refresh);
     window.addEventListener("storage", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       disposed = true;
       window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("solderbox-refresh", refresh);
       window.removeEventListener("storage", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
 
-  return { store, setStore, dataPath, ready, pending, error, retry: flush };
+  return { store, setStore, dataPath, ready, pending, error, retry: flush, revision:base.current?.revision ?? "" };
 }

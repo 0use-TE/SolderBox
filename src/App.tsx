@@ -36,6 +36,8 @@ import {
 import { SELECTION_GUIDE } from "./data/selectionGuide";
 import { useInventory } from "./utils/useInventory";
 import Settings from "./components/Settings";
+import Assistant from "./components/Assistant";
+import { isTauri } from "@tauri-apps/api/core";
 import { parseTaobaoText } from "./utils/taobaoParser";
 import {
   checkForAppUpdate,
@@ -76,7 +78,8 @@ const STATUS_LABELS: Record<ItemStatus, string> = {
 };
 
 export default function App() {
-  const { store, setStore, dataPath, ready, pending, error, retry } = useInventory();
+  const { store, setStore, dataPath, ready, pending, error, retry, revision } = useInventory();
+  const [modelEntry,setModelEntry]=useState(0);
   const [systemDark, setSystemDark] = useState<boolean>(() =>
     typeof window !== "undefined" && window.matchMedia
       ? window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -306,7 +309,7 @@ export default function App() {
                   <button
                     key={item.id}
                     aria-current={active ? "page" : undefined}
-                    onClick={() => setActiveTab(item.id)}
+                    onClick={() => {setModelEntry(0);setActiveTab(item.id)}}
                     style={{
                       backgroundColor: active ? tokens.colorNeutralBackground1 : "transparent",
                       color: active ? tokens.colorNeutralForeground1 : tokens.colorNeutralForeground2,
@@ -358,6 +361,8 @@ export default function App() {
           )}
           {activeTab === "settings" && (
             <Settings
+              key={modelEntry}
+              modelsFirst={modelEntry>0}
               theme={store.theme}
               onThemeChange={(theme) => setStore((prev) => ({ ...prev, theme }))}
               dataPath={dataPath}
@@ -777,6 +782,8 @@ export default function App() {
             </div>
           )}
         </main>
+        {isTauri() && <Assistant parts={store.components} revision={revision} blocked={pending||!!error}
+          configure={()=>{setModelEntry(n=>n+1);setActiveTab("settings")}}/>}
 
         {/* MODAL: ADD COMPONENT */}
         {showAddComp && (

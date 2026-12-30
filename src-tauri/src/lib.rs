@@ -1,3 +1,4 @@
+mod assistant;
 use serde_json::{Value, json};
 use solderbox_inventory::store;
 
@@ -39,7 +40,13 @@ pub fn run() {
             load_store,
             save_store,
             get_store_path,
-            cli_info
+            cli_info,
+            assistant::ai_config,
+            assistant::ai_save,
+            assistant::ai_models,
+            assistant::ai_chat,
+            assistant::ai_stop,
+            assistant::ai_plan
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
